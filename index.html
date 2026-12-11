@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>БухУчёт — счета, контрагенты, проводки</title>
+  <meta name="description" content="Учебная система бухгалтерского учёта: счета, контрагенты, проводки и отчёты.">
+
+  <!-- Тема применяется ДО отрисовки DOM — без вспышки светлой темы -->
+  <script>
+    (function () {
+      var t = localStorage.getItem('theme');
+      if (t !== 'light' && t !== 'dark' && t !== 'contrast') {
+        t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+      var a = localStorage.getItem('accent');
+      if (a) document.documentElement.style.setProperty('--accent-rgb', a);
+    })();
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к основному контенту</a>
+
+  <!-- Шапка -->
+  <header class="topbar">
+    <button class="burger" id="burger" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Открыть меню">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </button>
+    <p class="topbar__title">БухУчёт</p>
+    <div class="topbar__tools">
+      <input type="color" id="accentPicker" value="#1a5fb4" aria-label="Акцентный цвет">
+      <select id="themeSelect" aria-label="Тема оформления">
+        <option value="light">Светлая</option>
+        <option value="dark">Тёмная</option>
+        <option value="contrast">Контрастная</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="overlay" id="overlay" hidden></div>
+
+    <!-- Боковая навигация -->
+    <nav class="sidebar" id="sidebar" aria-label="Разделы учёта">
+      <ul class="nav">
+        <li><a class="nav__link" href="#accounts" data-entity="accounts" aria-current="page">Счета</a></li>
+        <li><a class="nav__link" href="#counterparties" data-entity="counterparties">Контрагенты</a></li>
+        <li><a class="nav__link" href="#transactions" data-entity="transactions">Проводки</a></li>
+        <li><a class="nav__link" href="#reports" data-entity="reports">Отчёты</a></li>
+      </ul>
+    </nav>
+
+    <main id="main" tabindex="-1">
+
+      <!-- Раздел данных: фильтры + список -->
+      <section class="panel" id="panel-lists" aria-label="Данные">
+
+        <!-- Панель фильтров (2.4) -->
+        <section class="filters" aria-label="Фильтры">
+          <form id="filterForm">
+            <p class="filters__row">
+              <label class="filters__label" for="search">Поиск</label>
+              <input class="field" id="search" type="search" placeholder="Название или описание">
+            </p>
+
+            <section class="filters__row">
+              <h2 class="filters__caption">Статусы</h2>
+              <ul id="statusGroup"><!-- чекбоксы создаёт JS --></ul>
+            </section>
+
+            <fieldset class="filters__row">
+              <legend class="filters__caption">Вид</legend>
+              <ul>
+                <li><label class="radio"><input type="radio" name="view" value="cards"><span class="radio__text">Карточки</span></label></li>
+                <li><label class="radio"><input type="radio" name="view" value="table" checked><span class="radio__text">Таблица</span></label></li>
+              </ul>
+            </fieldset>
+
+            <section class="filters__row dropdown">
+              <h2 class="filters__caption" id="sortCaption">Сортировка</h2>
+              <button class="btn" id="sortBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-labelledby="sortCaption">
+                Сортировка <span aria-hidden="true">▾</span>
+              </button>
+              <ul class="dropdown__menu" id="sortMenu" role="menu" hidden>
+                <li><button class="dropdown__item" type="button" role="menuitemradio" aria-checked="true" data-sort="date" data-dir="desc">По дате — новые</button></li>
+                <li><button class="dropdown__item" type="button" role="menuitemradio" aria-checked="false" data-sort="date" data-dir="asc">По дате — старые</button></li>
+                <li><button class="dropdown__item" type="button" role="menuitemradio" aria-checked="false" data-sort="title" data-dir="asc">По названию</button></li>
+              </ul>
+            </section>
+
+            <button class="btn" id="resetBtn" type="button">Сбросить фильтры</button>
+          </form>
+        </section>
+
+        <!-- Список записей -->
+        <section class="outlet" aria-label="Список записей">
+          <p class="outlet__bar">
+            <span>Записей: <b id="counterValue">0</b></span>
+            <button class="btn btn--primary" id="addBtn" type="button">Добавить запись</button>
+          </p>
+          <div id="outletList"></div>
+        </section>
+      </section>
+
+      <!-- Дополнительная панель -->
+      <aside class="stats" id="aside-stats" aria-label="Сводка">
+        <h2>Сводка</h2>
+        <dl>
+          <dt>Счетов</dt><dd>15</dd>
+          <dt>Контрагентов</dt><dd>15</dd>
+          <dt>Проводок</dt><dd>15</dd>
+        </dl>
+      </aside>
+
+      <!-- Отчёты -->
+      <section class="panel-reports" id="panel-reports" aria-label="Отчёты" hidden>
+        <h2>Отчёты</h2>
+        <figure>
+          <svg viewBox="0 0 320 170" role="img" aria-label="Диаграмма: обороты по месяцам растут с 86 до 134 тысяч рублей">
+            <rect x="40" y="64" width="50" height="86" rx="4"></rect>
+            <rect x="135" y="38" width="50" height="112" rx="4"></rect>
+            <rect x="230" y="16" width="50" height="134" rx="4"></rect>
+          </svg>
+          <figcaption>Обороты по месяцам: сентябрь — 86 тыс. ₽, октябрь — 112, ноябрь — 134.</figcaption>
+        </figure>
+      </section>
+    </main>
+  </div>
+
+  <!-- Подвал -->
+  <footer class="footer">
+    <address>ООО «БухУчёт», г. Москва, ул. Примерная, д. 1</address>
+    <p>Обновлено: <time datetime="2026-12-11">11 декабря 2026</time></p>
+  </footer>
+
+  <!-- Модальное окно (2.5) -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+    <form id="entityForm">
+      <header class="modal__head">
+        <h2 id="modalTitle">Карточка</h2>
+        <button class="modal__close" id="modalClose" type="button" aria-label="Закрыть окно">✕</button>
+      </header>
+      <section class="modal__body">
+        <p class="form-field">
+          <label for="fTitle">Название *</label>
+          <input class="field" id="fTitle" type="text" data-err="errTitle">
+          <span class="error" id="errTitle" aria-live="polite"></span>
+        </p>
+        <p class="form-field">
+          <label for="fStatus">Статус *</label>
+          <select class="field" id="fStatus"></select>
+        </p>
+        <p class="form-field" id="fieldEmail">
+          <label for="fEmail">Email</label>
+          <input class="field" id="fEmail" type="email" placeholder="name@example.com" data-err="errEmail">
+          <span class="error" id="errEmail" aria-live="polite"></span>
+        </p>
+        <p class="form-field">
+          <label for="fDate">Дата *</label>
+          <input class="field" id="fDate" type="date" data-err="errDate">
+          <span class="error" id="errDate" aria-live="polite"></span>
+        </p>
+        <p class="form-field">
+          <label for="fDesc">Описание *</label>
+          <textarea class="field" id="fDesc" rows="3" data-err="errDesc"></textarea>
+          <span class="error" id="errDesc" aria-live="polite"></span>
+        </p>
+      </section>
+      <footer class="modal__foot">
+        <button class="btn btn--primary" type="submit">Сохранить</button>
+        <button class="btn" type="button" id="modalDelete" hidden>Удалить</button>
+        <button class="btn" type="button" id="modalCancel">Отмена</button>
+      </footer>
+    </form>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
